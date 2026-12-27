@@ -14,14 +14,16 @@
 #include "driver/gpio.h"
 #include "cJSON.h"
 #include "Config.h"
+#include "Button.h"
 
-constexpr gpio_num_t BUTTON_PIN = GPIO_NUM_25;
 constexpr gpio_num_t LED_BUILTIN = GPIO_NUM_2;
 
 static httpd_handle_t server = nullptr;
 
 static std::atomic<bool> buttonState{false};
 static std::atomic<bool> ledState{false};
+
+Button button;
 
 static void registerRoute(
     const char *uri,
@@ -167,15 +169,7 @@ static void wifiEventHandler(
 }
 
 extern "C" void app_main() {
-    gpio_config_t buttonConfig{};
-
-    buttonConfig.pin_bit_mask = (1ULL << BUTTON_PIN);
-    buttonConfig.mode = GPIO_MODE_INPUT;
-    buttonConfig.pull_up_en = GPIO_PULLUP_ENABLE;
-    buttonConfig.pull_down_en = GPIO_PULLDOWN_DISABLE;
-    buttonConfig.intr_type = GPIO_INTR_DISABLE;
-    
-    ESP_ERROR_CHECK(gpio_config(&buttonConfig));
+    button.begin();
 
     gpio_config_t ledConfig{};
 
@@ -225,17 +219,11 @@ extern "C" void app_main() {
     bool wasPressed = false;
 
     while (1) {
-        buttonState = gpio_get_level(BUTTON_PIN) == 0;
-        ledState = gpio_get_level(LED_BUILTIN);
-
-        if(buttonState){
-            gpio_set_level(LED_BUILTIN, 1);
-            //ledState = true;
-        }
-        else {
-            gpio_set_level(LED_BUILTIN, 0);
-            //ledState = false;
-        }
+        buttonState = button.getState();
+    
+        gpio_set_level(LED_BUILTIN, buttonState);
+    
+        ledState = gpio_get_level(LED_BUILTIN) == 1;
     
         vTaskDelay(pdMS_TO_TICKS(20));
     }
