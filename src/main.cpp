@@ -15,15 +15,14 @@
 #include "cJSON.h"
 #include "Config.h"
 #include "Button.h"
-
-constexpr gpio_num_t LED_BUILTIN = GPIO_NUM_2;
+#include "LED.h"
 
 static httpd_handle_t server = nullptr;
 
-static std::atomic<bool> buttonState{false};
-static std::atomic<bool> ledState{false};
+
 
 Button button;
+LED led;
 
 static void registerRoute(
     const char *uri,
@@ -41,7 +40,7 @@ static void registerRoute(
 }
 
 static esp_err_t getButtonState(httpd_req_t *req) {
-    bool state = buttonState.load();
+    bool state = button.getState();
 
     printf("GET request: state = %d\n", state);
 
@@ -55,7 +54,7 @@ static esp_err_t getButtonState(httpd_req_t *req) {
     );
 }
 static esp_err_t getLedState(httpd_req_t *req) {
-    bool state = ledState.load();
+    bool state = led.getState();
 
     printf("GET request: state = %d\n", state);
 
@@ -70,8 +69,8 @@ static esp_err_t getLedState(httpd_req_t *req) {
 }
 
 static esp_err_t getOverallState(httpd_req_t *req) {
-    bool stateLED = ledState.load();
-    bool stateButton = buttonState.load();
+    bool stateLED = led.getState();
+    bool stateButton = button.getState();
 
     printf("GET request: led state = %d\n", stateLED);
     printf("button state = %d\n", stateButton);
@@ -170,16 +169,7 @@ static void wifiEventHandler(
 
 extern "C" void app_main() {
     button.begin();
-
-    gpio_config_t ledConfig{};
-
-    ledConfig.pin_bit_mask = (1ULL << LED_BUILTIN);
-    ledConfig.mode = GPIO_MODE_INPUT_OUTPUT;
-    ledConfig.pull_up_en = GPIO_PULLUP_DISABLE;
-    ledConfig.pull_down_en = GPIO_PULLDOWN_DISABLE;
-    ledConfig.intr_type = GPIO_INTR_DISABLE;
-
-    ESP_ERROR_CHECK(gpio_config(&ledConfig));
+    led.begin();
 
     ESP_ERROR_CHECK(nvs_flash_init());
     ESP_ERROR_CHECK(esp_netif_init());
@@ -219,11 +209,7 @@ extern "C" void app_main() {
     bool wasPressed = false;
 
     while (1) {
-        buttonState = button.getState();
-    
-        gpio_set_level(LED_BUILTIN, buttonState);
-    
-        ledState = gpio_get_level(LED_BUILTIN) == 1;
+        led.setState(button.getState());
     
         vTaskDelay(pdMS_TO_TICKS(20));
     }
