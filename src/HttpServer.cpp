@@ -3,6 +3,8 @@
 #include "HttpServer.h"
 #include "esp_err.h"
 #include "cJSON.h"
+#include "lwip/sockets.h"
+#include "lwip/tcp.h"
 
 HttpServer::HttpServer(Button &button, LED &led)
     : button(button), led(led) {}
@@ -94,6 +96,13 @@ esp_err_t HttpServer::getOverallState(httpd_req_t *req) {
             req, HTTPD_500_INTERNAL_SERVER_ERROR,
             "Serialization failed"
         );
+    }
+
+    int sockfd = httpd_req_to_sockfd(req);
+    int flag = 1;
+
+    if (setsockopt(sockfd, IPPROTO_TCP, TCP_NODELAY, &flag, sizeof(flag)) != 0) {
+        printf("Failed to disable Nagle\n");
     }
 
     esp_err_t err = httpd_resp_send(

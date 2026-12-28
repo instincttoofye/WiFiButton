@@ -44,6 +44,8 @@ void WiFiManager::begin() {
     ));
     
     ESP_ERROR_CHECK(esp_wifi_start());
+
+    ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE));
 }
 
 void WiFiManager::wifiEventHandler(
@@ -71,7 +73,7 @@ void WiFiManager::wifiEventHandler(
                 
                 case WIFI_EVENT_STA_DISCONNECTED: {
                     self->connected = false;
-                    
+
                     auto *data =
                         static_cast<wifi_event_sta_disconnected_t *>(eventData);
                 
